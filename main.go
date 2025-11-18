@@ -30,7 +30,7 @@ var offsets = [8][2]int{
 var (
 	Height = 0
 	Width  = 0
-	Checks = 0
+	counts [][]uint8
 )
 
 func main() {
@@ -79,6 +79,11 @@ func main() {
 	Height = len(grid)
 	Width = len(grid[0])
 
+	counts = make([][]uint8, Height)
+	for y := range counts {
+		counts[y] = make([]uint8, Width)
+	}
+
 	clear()
 	print(grid)
 
@@ -124,21 +129,36 @@ func update(grid *Grid, gridNext *Grid) {
 	g := *grid
 	gn := *gridNext
 
+	for y, r := range counts {
+		for x := range r {
+			counts[y][x] = 0
+		}
+	}
+
 	for y, oldRow := range g {
 		for x, oldCell := range oldRow {
-			liveNeighbors := 0
+			if oldCell != '#' {
+				continue
+			}
 
 			for _, offset := range offsets {
 				nx := x + offset[0]
 				ny := y + offset[1]
 
-				if nx >= 0 && nx <= Width-1 && ny >= 0 && ny <= Height-1 && g[ny][nx] == '#' {
-					Checks += 1
-					liveNeighbors += 1
+				if nx >= 0 && nx < Width && ny >= 0 && ny < Height {
+					counts[ny][nx]++
 				}
 			}
+		}
+	}
 
-			if oldCell == '#' && liveNeighbors >= 2 && liveNeighbors <= 3 {
+	// 3) apply Game of Life rules using cached counts
+	for y, oldRow := range g {
+		countRow := counts[y]
+		for x, oldCell := range oldRow {
+			liveNeighbors := countRow[x]
+
+			if oldCell == '#' && (liveNeighbors == 2 || liveNeighbors == 3) {
 				gn[y][x] = '#'
 			} else if oldCell == '.' && liveNeighbors == 3 {
 				gn[y][x] = '#'
@@ -147,12 +167,8 @@ func update(grid *Grid, gridNext *Grid) {
 			}
 		}
 	}
-
 	*gridNext = g
 	*grid = gn
-
-	fmt.Printf("Checks: %v\n", Checks)
-	panic("")
 }
 
 func print(g Grid) {
@@ -161,7 +177,7 @@ func print(g Grid) {
 			if cell == '.' {
 				fmt.Print("◼️")
 			} else {
-				fmt.Print("👻")
+				fmt.Print("🟩")
 			}
 		}
 
